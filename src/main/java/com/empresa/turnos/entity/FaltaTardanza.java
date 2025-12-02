@@ -1,11 +1,8 @@
 package com.empresa.turnos.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
-
 import java.time.LocalDate;
 
-@Data
 @Entity
 @Table(name = "falta_tardanza")
 public class FaltaTardanza {
@@ -14,32 +11,68 @@ public class FaltaTardanza {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false)
-    private Colaborador colaborador;
-    
     @ManyToOne
-    @JoinColumn(name = "jornada_id")
-    private Jornada jornada;
+    @JoinColumn(name = "colaborador_id", nullable = false)
+    private Colaborador colaborador;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private Tipo tipo;
-
-    @Column(nullable = false)
     private LocalDate fecha;
 
-   
+    @Enumerated(EnumType.STRING)
+    private Tipo tipo;
+
     private Integer minutos;
 
-   
-    @Column(length = 255)
     private String observacion;
 
-    public enum Tipo { FALTA, TARDANZA, SALIDA_ANTICIPADA }
+    public enum Tipo {
+        FALTA, TARDANZA
+    }
 
-    
-    public void setTipo(String tipo) {
-        this.tipo = Tipo.valueOf(tipo.toUpperCase());
+    public FaltaTardanza() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Colaborador getColaborador() {
+        return colaborador;
+    }
+
+    public void setColaborador(Colaborador colaborador) {
+        this.colaborador = colaborador;
+    }
+
+    public LocalDate getFecha() {
+        return fecha;
+    }
+
+    public void setFecha(LocalDate fecha) {
+        this.fecha = fecha;
+    }
+
+    public Tipo getTipo() {
+        return tipo;
+    }
+
+    public void setTipo(Tipo tipo) {
+        this.tipo = tipo;
+    }
+
+    public Integer getMinutos() {
+        return minutos;
+    }
+
+    public void setMinutos(Integer minutos) {
+        this.minutos = minutos;
+    }
+
+    public String getObservacion() {
+        return observacion;
+    }
+
+    public void setObservacion(String observacion) {
+        this.observacion = observacion;
     }
 }
 

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Supervisor - Marcaciones de Equipo</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Marcaciones de colaboradores</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Filtrar marcaciones</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-supervisor.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="fColaborador">Colaborador:</label>
+          <select id="fColaborador"></select>
+        </div>
+        <div>
+          <label for="fFecha">Fecha:</label>
+          <input type="date" id="fFecha">
+        </div>
+        <button class="btn btn-primary" onclick="cargarMarcaciones()">Buscar</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Colaborador</th>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Tipo</th>
+            <th>Origen</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyMarcaciones">
+          <tr><td colspan="5">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('SUPERVISOR');
+    if (!user) { /* redirigido */ }
+
+    const tbody        = document.getElementById('tbodyMarcaciones');
+    const fColaborador = document.getElementById('fColaborador');
+    const fFecha       = document.getElementById('fFecha');
+
+    async function cargarColaboradores() {
+      try {
+        const res = await fetch('/api/colaboradores');
+        if (!res.ok) return;
+
+        const data = await res.json();
+        fColaborador.innerHTML = '<option value="">-- Todos --</option>';
+
+        data.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${c.nombres} ${c.apellidos} (${c.documento})`;
+          fColaborador.appendChild(opt);
+        });
+      } catch {
+        // silencioso
+      }
+    }
+
+    async function cargarMarcaciones() {
+      tbody.innerHTML = '<tr><td colspan="5">Cargando...</td></tr>';
+      try {
+        const colab = fColaborador.value;
+        const fecha = fFecha.value;
+
+        let url = '/api/marcaciones';
+        const params = [];
+        if (colab) params.push(`colaboradorId=${encodeURIComponent(colab)}`);
+        if (fecha) params.push(`fecha=${encodeURIComponent(fecha)}`);
+        if (params.length) url += '?' + params.join('&');
+
+        const res = await fetch(url);
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="5">Error al cargar marcaciones</td></tr>';
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5">No hay marcaciones con el filtro seleccionado</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        data.forEach(m => {
+          const fechaHora = new Date(m.fechaHora);
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${m.colaborador
+                  ? `${m.colaborador.nombres || ''} ${m.colaborador.apellidos || ''}`.trim()
+                  : (m.colaboradorId ? 'ID ' + m.colaboradorId : '-')
+                }</td>
+            <td>${isNaN(fechaHora.getTime()) ? '' : fechaHora.toLocaleDateString()}</td>
+            <td>${isNaN(fechaHora.getTime()) ? '' : fechaHora.toLocaleTimeString()}</td>
+            <td>${m.tipo || '-'}</td>
+            <td>${m.origen || '-'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="5">Error de conexión</td></tr>';
+      }
+    }
+
+    cargarColaboradores().then(cargarMarcaciones);
+  </script>
+</body>
+</html>
+
+
+
+
+
+

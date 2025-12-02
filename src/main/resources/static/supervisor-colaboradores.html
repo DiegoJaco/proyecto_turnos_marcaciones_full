@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Supervisor - Colaboradores</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Gestión de colaboradores</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ====== ALTA DE COLABORADOR ====== -->
+    <section>
+      <div class="actions-top">
+        <h2>Registrar nuevo colaborador</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-supervisor.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <form id="formColaborador">
+        <div class="form-grid">
+          <div>
+            <label for="nombres">Nombres</label>
+            <input type="text" id="nombres" required>
+          </div>
+          <div>
+            <label for="apellidos">Apellidos</label>
+            <input type="text" id="apellidos" required>
+          </div>
+          <div>
+            <label for="documento">Documento (DNI)</label>
+            <input type="text" id="documento" required>
+          </div>
+          <div>
+            <label for="rol">Rol</label>
+            <select id="rol" required>
+              <option value="COLABORADOR">Colaborador</option>
+              <option value="SUPERVISOR">Supervisor</option>
+            </select>
+          </div>
+
+          <!-- NUEVOS CAMPOS: CONTRASEÑA -->
+          <div>
+            <label for="password">Contraseña inicial</label>
+            <input
+              type="password"
+              id="password"
+              minlength="6"
+              required
+            >
+          </div>
+          <div>
+            <label for="password2">Confirmar contraseña</label>
+            <input
+              type="password"
+              id="password2"
+              minlength="6"
+              required
+            >
+          </div>
+        </div>
+
+        <div style="margin-top:1rem;">
+          <button type="submit" class="btn btn-primary">Guardar colaborador</button>
+        </div>
+      </form>
+      <div id="msg"></div>
+    </section>
+
+    <!-- ====== LISTADO ====== -->
+    <section>
+      <h2>Listado de colaboradores</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Documento</th>
+            <th>Nombres</th>
+            <th>Apellidos</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyColaboradores">
+          <tr><td colspan="7">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    // ==== 1) Autenticación básica del supervisor ====
+    const user = getUserOrRedirect('SUPERVISOR');
+    if (!user) { /* redirigido */ }
+
+    const msg   = document.getElementById('msg');
+    const tbody = document.getElementById('tbodyColaboradores');
+
+    // ==== 2) Cargar colaboradores ====
+    async function cargarColaboradores() {
+      tbody.innerHTML = '<tr><td colspan="7">Cargando...</td></tr>';
+      try {
+        const res = await fetch('/api/colaboradores');
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="7">Error al cargar colaboradores</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7">Sin colaboradores registrados</td></tr>';
+          return;
+        }
+        tbody.innerHTML = '';
+        data.forEach(c => agregarFila(c));
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="7">Error de conexión</td></tr>';
+      }
+    }
+
+    // ==== 3) Pintar cada fila ====
+    function agregarFila(c) {
+      const tr  = document.createElement('tr');
+      const rol = (c.rol || '').toUpperCase();
+      const activo = c.activo === true;
+
+      tr.innerHTML = `
+        <td>${c.id ?? ''}</td>
+        <td>${c.documento ?? ''}</td>
+        <td>${c.nombres ?? ''}</td>
+        <td>${c.apellidos ?? ''}</td>
+        <td>${rol}</td>
+        <td>
+          <span class="badge ${activo ? 'badge-activo' : 'badge-inactivo'}">
+            ${activo ? 'ACTIVO' : 'INACTIVO'}
+          </span>
+        </td>
+        <td style="display:flex; gap:0.25rem; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-password" data-id="${c.id}">
+            Cambiar clave
+          </button>
+          ${
+            activo
+              ? `<button class="btn btn-danger btn-baja" data-id="${c.id}">Dar de baja</button>`
+              : `<button class="btn btn-secondary btn-alta" data-id="${c.id}">Reactivar</button>`
+          }
+        </td>
+      `;
+
+      tbody.appendChild(tr);
+    }
+
+    // ==== 4) Alta de colaborador (con contraseña) ====
+    document.getElementById('formColaborador').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      msg.style.color = '#000';
+
+      const nombres    = document.getElementById('nombres').value.trim();
+      const apellidos  = document.getElementById('apellidos').value.trim();
+      const documento  = document.getElementById('documento').value.trim();
+      const rol        = document.getElementById('rol').value;
+      const password   = document.getElementById('password').value;
+      const password2  = document.getElementById('password2').value;
+
+      if (!nombres || !apellidos || !documento || !password || !password2) {
+        msg.textContent = 'Completa todos los campos obligatorios.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      if (!/^\d{8}$/.test(documento)) {
+        msg.textContent = 'El DNI debe tener 8 dígitos numéricos.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      if (password.length < 6) {
+        msg.textContent = 'La contraseña debe tener al menos 6 caracteres.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      if (password !== password2) {
+        msg.textContent = 'Las contraseñas no coinciden.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/colaboradores', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombres,
+            apellidos,
+            documento,
+            rol,
+            password,    // ⬅⬅ IMPORTANTE: se envía al backend
+            activo: true
+          })
+        });
+
+        if (!res.ok) {
+          let detalle = 'Error al registrar colaborador';
+          try {
+            const err = await res.json();
+            detalle = err.detail || err.message || detalle;
+          } catch (_) {}
+          msg.textContent = detalle;
+          msg.style.color = 'red';
+          return;
+        }
+
+        msg.textContent = 'Colaborador registrado correctamente.';
+        msg.style.color = 'green';
+
+        e.target.reset();
+        document.getElementById('rol').value = 'COLABORADOR';
+
+        cargarColaboradores();
+      } catch {
+        msg.textContent = 'Error de conexión con el servidor.';
+        msg.style.color = 'red';
+      }
+    });
+
+    // ==== 5) Acciones sobre cada fila (baja / alta / cambiar contraseña) ====
+    tbody.addEventListener('click', async (e) => {
+      const btn = e.target;
+      if (!btn.closest('button')) return;
+
+      // a) Cambiar contraseña
+      if (btn.classList.contains('btn-password')) {
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        const nueva1 = prompt('Ingrese la NUEVA contraseña:');
+        if (nueva1 === null) return; // cancelado
+
+        const nueva2 = prompt('Confirme la NUEVA contraseña:');
+        if (nueva2 === null) return;
+
+        if (!nueva1 || nueva1.length < 6) {
+          alert('La contraseña debe tener al menos 6 caracteres.');
+          return;
+        }
+
+        if (nueva1 !== nueva2) {
+          alert('Las contraseñas no coinciden.');
+          return;
+        }
+
+        try {
+          const res = await fetch(`/api/colaboradores/${id}/password`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: nueva1 })
+          });
+
+          if (!res.ok) {
+            let detalle = 'No se pudo cambiar la contraseña.';
+            try {
+              const err = await res.json();
+              detalle = err.detail || err.message || detalle;
+            } catch (_) {}
+            alert(detalle);
+            return;
+          }
+
+          alert('Contraseña actualizada correctamente.');
+        } catch {
+          alert('Error de conexión al cambiar contraseña.');
+        }
+
+        return;
+      }
+
+      // b) Dar de baja / alta
+      if (!btn.matches('.btn-baja, .btn-alta')) return;
+
+      const id = btn.getAttribute('data-id');
+      if (!id) return;
+
+      const activar = btn.classList.contains('btn-alta');
+      const mensaje = activar
+        ? '¿Reactivar a este colaborador?'
+        : '¿Dar de baja a este colaborador?';
+
+      if (!confirm(mensaje)) return;
+
+      try {
+        const res = await fetch(`/api/colaboradores/${id}/estado`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ activo: activar })
+        });
+
+        if (!res.ok) {
+          let detalle = 'No se pudo actualizar el estado.';
+          try {
+            const err = await res.json();
+            detalle = err.detail || err.message || detalle;
+          } catch (_) {}
+          alert(detalle);
+          return;
+        }
+        cargarColaboradores();
+      } catch {
+        alert('Error de conexión al cambiar estado.');
+      }
+    });
+
+    // ==== 6) Carga inicial ====
+    cargarColaboradores();
+  </script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Colaborador - Mis Jornadas</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Revisar mi jornada</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Jornadas por rango</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-colaborador.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="fDesde">Desde:</label>
+          <input type="date" id="fDesde">
+        </div>
+        <div>
+          <label for="fHasta">Hasta:</label>
+          <input type="date" id="fHasta">
+        </div>
+        <button class="btn btn-primary" onclick="cargarJornadas()">Buscar</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Turno</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Min. tardanza</th>
+            <th>Min. extra</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyJornadas">
+          <tr><td colspan="7">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('COLABORADOR');
+    if (!user) { /* redirigido */ }
+
+    const tbody  = document.getElementById('tbodyJornadas');
+    const fDesde = document.getElementById('fDesde');
+    const fHasta = document.getElementById('fHasta');
+
+    function formatearFecha(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString();
+    }
+
+    async function cargarJornadas() {
+      tbody.innerHTML = '<tr><td colspan="7">Cargando...</td></tr>';
+      try {
+        const desde = fDesde.value;
+        const hasta = fHasta.value;
+
+        const params = [];
+        if (desde) params.push('desde=' + encodeURIComponent(desde));
+        if (hasta) params.push('hasta=' + encodeURIComponent(hasta));
+
+        let url = `/api/jornadas/colaborador/${user.id}`;
+        if (params.length) url += '?' + params.join('&');
+
+        const res = await fetch(url);
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="7">Error al cargar jornadas</td></tr>';
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7">No hay jornadas en el rango seleccionado</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        data.forEach(j => {
+          const tr = document.createElement('tr');
+          const turnoTxt = j.turno
+            ? `${j.turno.nombre || ''} (${j.turno.horaInicio || ''} - ${j.turno.horaFin || ''})`
+            : '-';
+
+          tr.innerHTML = `
+            <td>${formatearFecha(j.fecha)}</td>
+            <td>${turnoTxt}</td>
+            <td>${j.horaEntrada || '-'}</td>
+            <td>${j.horaSalida  || '-'}</td>
+            <td>${j.minutosTardanza ?? 0}</td>
+            <td>${j.minutosExtra    ?? 0}</td>
+            <td>${j.estado || ''}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="7">Error de conexión</td></tr>';
+      }
+    }
+
+    // Carga inicial (sin filtros -> backend devuelve todas o últimas)
+    cargarJornadas();
+  </script>
+</body>
+</html>
+

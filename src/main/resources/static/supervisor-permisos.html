@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Supervisor - Aprobar Permisos</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Revisar y aprobar permisos</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Permisos de colaboradores</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-supervisor.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="fEstado">Estado:</label>
+          <select id="fEstado">
+            <option value="PENDIENTE">Pendientes</option>
+            <option value="APROBADO">Aprobados</option>
+            <option value="RECHAZADO">Rechazados</option>
+            <option value="TODOS">Todos</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="cargarPermisos()">Filtrar</button>
+      </div>
+
+      <div id="msg"></div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Colaborador</th>
+            <th>Tipo</th>
+            <th>Fecha inicio</th>
+            <th>Fecha fin</th>
+            <th>Motivo</th>
+            <th>Estado</th>
+            <th>Aprobado por</th>
+            <th>Fecha decisión</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyPermisos">
+          <tr><td colspan="10">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('SUPERVISOR');
+    if (!user) { /* redirigido */ }
+
+    const msg   = document.getElementById('msg');
+    const tbody = document.getElementById('tbodyPermisos');
+    const fEstado = document.getElementById('fEstado');
+
+    function formatearFecha(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString();
+    }
+
+    function formatearFechaHora(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+    }
+
+    async function cargarPermisos() {
+      msg.textContent = '';
+      msg.style.color = '#000';
+      tbody.innerHTML = '<tr><td colspan="10">Cargando...</td></tr>';
+
+      try {
+        const estado = fEstado.value;
+        const url = estado === 'TODOS'
+          ? '/api/permisos'
+          : `/api/permisos?estado=${encodeURIComponent(estado)}`;
+
+        const res = await fetch(url);
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="10">Error al cargar permisos</td></tr>';
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="10">No hay permisos con el filtro seleccionado</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        data.forEach(p => agregarFilaPermiso(p));
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="10">Error de conexión</td></tr>';
+      }
+    }
+
+    function agregarFilaPermiso(p) {
+      const tr = document.createElement('tr');
+
+      const tipo   = (p.tipo   || '').toString().toUpperCase();
+      const estado = (p.estado || '').toString().toUpperCase();
+
+      let badgeClass = 'badge-pendiente';
+      if (estado === 'APROBADO')  badgeClass = 'badge-aprobado';
+      if (estado === 'RECHAZADO') badgeClass = 'badge-rechazado';
+
+      const colaboradorNombre = p.colaborador
+        ? `${p.colaborador.nombres || ''} ${p.colaborador.apellidos || ''} (${p.colaborador.documento || ''})`
+        : (p.colaboradorId ? `ID ${p.colaboradorId}` : '-');
+
+      // mostrar nombre del supervisor cuando venga en la respuesta
+      let aprobadoPor = '-';
+      if (p.supervisor) {
+        aprobadoPor = `${p.supervisor.nombres || ''} ${p.supervisor.apellidos || ''}`.trim();
+      } else if (p.aprobadoPor != null) {
+        aprobadoPor = `ID ${p.aprobadoPor}`;
+      }
+
+      const acciones = estado === 'PENDIENTE'
+        ? `
+          <button class="btn btn-success btn-aprobar" data-id="${p.id}">Aprobar</button>
+          <button class="btn btn-danger btn-rechazar" data-id="${p.id}">Rechazar</button>
+        `
+        : '<span style="font-size:0.8rem;color:#6b7280;">Sin acciones</span>';
+
+      tr.innerHTML = `
+        <td>${p.id ?? ''}</td>
+        <td>${colaboradorNombre}</td>
+        <td>${tipo}</td>
+        <td>${formatearFecha(p.fechaInicio)}</td>
+        <td>${formatearFecha(p.fechaFin)}</td>
+        <td>${p.motivo || ''}</td>
+        <td><span class="badge ${badgeClass}">${estado || 'PENDIENTE'}</span></td>
+        <td>${aprobadoPor}</td>
+        <td>${p.fechaDecision ? formatearFechaHora(p.fechaDecision) : '-'}</td>
+        <td>${acciones}</td>
+      `;
+
+      tbody.appendChild(tr);
+    }
+
+    tbody.addEventListener('click', async (e) => {
+      const btn = e.target;
+
+      // Aprobar
+      if (btn.classList.contains('btn-aprobar')) {
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        if (!confirm('¿Aprobar este permiso?')) return;
+
+        try {
+          const res = await fetch(`/api/permisos/${id}/aprobar?supervisorId=${encodeURIComponent(user.id)}`, {
+            method: 'PUT'
+          });
+
+          if (!res.ok) {
+            let detalle = 'No se pudo aprobar el permiso.';
+            try {
+              const err = await res.json();
+              detalle = err.detail || err.message || detalle;
+            } catch (_) {}
+            alert(detalle);
+            return;
+          }
+          cargarPermisos();
+        } catch {
+          alert('Error de conexión al aprobar.');
+        }
+      }
+
+      // Rechazar
+      if (btn.classList.contains('btn-rechazar')) {
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        const motivo = prompt('Motivo del rechazo:');
+        if (motivo === null) return;
+        if (!motivo.trim()) {
+          alert('Debes indicar un motivo de rechazo.');
+          return;
+        }
+
+        if (!confirm('¿Rechazar este permiso?')) return;
+
+        try {
+          const res = await fetch(`/api/permisos/${id}/rechazar?supervisorId=${encodeURIComponent(user.id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivo: motivo.trim() })
+          });
+
+          if (!res.ok) {
+            let detalle = 'No se pudo rechazar el permiso.';
+            try {
+              const err = await res.json();
+              detalle = err.detail || err.message || detalle;
+            } catch (_) {}
+            alert(detalle);
+            return;
+          }
+          cargarPermisos();
+        } catch {
+          alert('Error de conexión al rechazar.');
+        }
+      }
+    });
+
+    cargarPermisos();
+  </script>
+</body>
+</html>

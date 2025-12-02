@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Supervisor - Horas Extra</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Revisar y aprobar horas extra</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Horas extra detectadas</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-supervisor.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="fEstado">Estado:</label>
+          <select id="fEstado">
+            <option value="PENDIENTE">Pendientes</option>
+            <option value="APROBADO">Aprobadas</option>
+            <option value="RECHAZADO">Rechazadas</option>
+            <option value="TODOS">Todas</option>
+          </select>
+        </div>
+        <div>
+          <label for="fFecha">Fecha:</label>
+          <input type="date" id="fFecha">
+        </div>
+        <button class="btn btn-primary" onclick="cargarHorasExtras()">Filtrar</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Colaborador</th>
+            <th>Fecha</th>
+            <th>Min. detectados</th>
+            <th>Min. aprobados</th>
+            <th>Estado</th>
+            <th>Motivo</th>
+            <th>Aprobado por</th>
+            <th>Fecha decisión</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyHE">
+          <tr><td colspan="9">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('SUPERVISOR');
+    if (!user) { /* redirigido */ }
+
+    const tbody   = document.getElementById('tbodyHE');
+    const fEstado = document.getElementById('fEstado');
+    const fFecha  = document.getElementById('fFecha');
+
+    function formatearFecha(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString();
+    }
+
+    function formatearFechaHora(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+    }
+
+    async function cargarHorasExtras() {
+      tbody.innerHTML = '<tr><td colspan="9">Cargando...</td></tr>';
+      try {
+        const estado = fEstado.value;
+        const fecha  = fFecha.value;
+
+        const params = [];
+        if (estado !== 'TODOS') params.push('estado=' + encodeURIComponent(estado));
+        if (fecha)             params.push('fecha='  + encodeURIComponent(fecha));
+
+        let url = '/api/horas-extras';
+        if (params.length) url += '?' + params.join('&');
+
+        const res = await fetch(url);
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="9">Error al cargar horas extra</td></tr>';
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9">No hay registros con ese filtro</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        data.forEach(he => agregarFilaHE(he));
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="9">Error de conexión</td></tr>';
+      }
+    }
+
+    function agregarFilaHE(he) {
+      const tr = document.createElement('tr');
+
+      const estado = (he.estado || '').toString().toUpperCase();
+      let badgeClass = 'badge-pendiente';
+      if (estado === 'APROBADO')  badgeClass = 'badge-aprobado';
+      if (estado === 'RECHAZADO') badgeClass = 'badge-rechazado';
+
+      const colabNombre = he.colaborador
+        ? `${he.colaborador.nombres || ''} ${he.colaborador.apellidos || ''} (${he.colaborador.documento || ''})`
+        : (he.colaboradorId ? 'ID ' + he.colaboradorId : '-');
+
+      let aprobadoPor = '-';
+      if (he.supervisor) {
+        aprobadoPor = `${he.supervisor.nombres || ''} ${he.supervisor.apellidos || ''}`.trim();
+      } else if (he.aprobadoPor != null) {
+        aprobadoPor = `ID ${he.aprobadoPor}`;
+      }
+
+      const acciones = estado === 'PENDIENTE'
+        ? `
+            <button class="btn btn-success btn-aprobar" data-id="${he.id}" data-min="${he.minutosDetectados}">
+              Aprobar
+            </button>
+            <button class="btn btn-danger btn-rechazar" data-id="${he.id}">
+              Rechazar
+            </button>
+          `
+        : '<span style="font-size:0.8rem;color:#6b7280;">Sin acciones</span>';
+
+      tr.innerHTML = `
+        <td>${colabNombre}</td>
+        <td>${formatearFecha(he.fecha)}</td>
+        <td>${he.minutosDetectados ?? 0}</td>
+        <td>${he.minutosAprobados   ?? 0}</td>
+        <td><span class="badge ${badgeClass}">${estado}</span></td>
+        <td>${he.motivo || '-'}</td>
+        <td>${aprobadoPor}</td>
+        <td>${he.fechaDecision ? formatearFechaHora(he.fechaDecision) : '-'}</td>
+        <td>${acciones}</td>
+      `;
+
+      tbody.appendChild(tr);
+    }
+
+    tbody.addEventListener('click', async (e) => {
+      const btn = e.target;
+
+      if (btn.classList.contains('btn-aprobar')) {
+        const id  = btn.getAttribute('data-id');
+        const min = parseInt(btn.getAttribute('data-min') || '0', 10);
+
+        if (!id) return;
+
+        let minStr = prompt(`Minutos a aprobar (detectados: ${min}):`, String(min));
+        if (minStr === null) return;
+
+        minStr = minStr.trim();
+        let minAprobados = parseInt(minStr || '0', 10);
+        if (isNaN(minAprobados) || minAprobados <= 0) {
+          minAprobados = min;
+        }
+
+        if (!confirm(`¿Aprobar ${minAprobados} minutos de horas extra?`)) return;
+
+        try {
+          const res = await fetch(`/api/horas-extras/${id}/aprobar?minutosAprobados=${minAprobados}&supervisorId=${encodeURIComponent(user.id)}`, {
+            method: 'PUT'
+          });
+
+          if (!res.ok) {
+            let detalle = 'No se pudo aprobar las horas extra.';
+            try {
+              const err = await res.json();
+              detalle = err.detail || err.message || detalle;
+            } catch (_) {}
+            alert(detalle);
+            return;
+          }
+          cargarHorasExtras();
+        } catch {
+          alert('Error de conexión al aprobar.');
+        }
+      }
+
+      if (btn.classList.contains('btn-rechazar')) {
+        const id = btn.getAttribute('data-id');
+        if (!id) return;
+
+        const motivo = prompt('Motivo del rechazo:');
+        if (motivo === null) return;
+        const motivoTrim = motivo.trim();
+        if (!motivoTrim) {
+          alert('Debes indicar un motivo.');
+          return;
+        }
+
+        if (!confirm('¿Rechazar estas horas extra?')) return;
+
+        try {
+          const res = await fetch(`/api/horas-extras/${id}/rechazar?supervisorId=${encodeURIComponent(user.id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ motivo: motivoTrim })
+          });
+
+          if (!res.ok) {
+            let detalle = 'No se pudo rechazar las horas extra.';
+            try {
+              const err = await res.json();
+              detalle = err.detail || err.message || detalle;
+            } catch (_) {}
+            alert(detalle);
+            return;
+          }
+          cargarHorasExtras();
+        } catch {
+          alert('Error de conexión al rechazar.');
+        }
+      }
+    });
+
+    cargarHorasExtras();
+  </script>
+</body>
+</html>
+
+

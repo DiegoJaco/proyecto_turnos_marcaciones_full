@@ -1,0 +1,411 @@
+/* ===== Estilo base ===== */
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  background: #f4f4f4;
+}
+
+main {
+  padding: 2rem;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+section,
+nav {
+  background: #fff;
+  padding: 1.5rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  margin-bottom: 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+/* ===== Tablas ===== */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0.5rem;
+  text-align: left;
+}
+
+th {
+  background: #f3f4f6;
+}
+
+tr:nth-child(even) {
+  background: #f9fafb;
+}
+
+/* ===== Botones ===== */
+.btn {
+  padding: 0.45rem 0.9rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.btn-primary {
+  background: #2563eb;
+  color: #fff;
+}
+.btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.btn-secondary {
+  background: #6b7280;
+  color: #fff;
+}
+.btn-secondary:hover {
+  background: #4b5563;
+}
+
+.btn-success {
+  background: #16a34a;
+  color: #fff;
+}
+.btn-success:hover {
+  background: #15803d;
+}
+
+.btn-danger {
+  background: #b91c1c;
+  color: #fff;
+}
+.btn-danger:hover {
+  background: #991b1b;
+}
+
+/* botón logout de la cabecera */
+.btn-logout {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 500;
+  backdrop-filter: blur(4px);
+  transition: background 0.2s ease, transform 0.1s ease;
+}
+.btn-logout:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+.btn-logout:active {
+  transform: translateY(0);
+}
+
+/* ===== Badges (estados) ===== */
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-pendiente {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+.badge-aprobado {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-rechazado {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge-activo {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-inactivo {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ===== Layouts y formularios ===== */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+input[type="text"],
+input[type="date"],
+input[type="time"],
+input[type="number"],
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.4rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 70px;
+}
+
+ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+a {
+  color: #2563eb;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* Filtros y acciones arriba de tablas */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.actions-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+/* Marcación */
+.marcaciones-list label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.hora-actual {
+  font-size: 0.9rem;
+  color: #555;
+  margin-bottom: 0.5rem;
+}
+
+/* ===== Topbar global ===== */
+.topbar {
+  position: relative;
+  height: 150px;
+  color: #fff;
+  background-image: url('/img/dn-header.jpg');
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-color: #000;
+}
+
+.topbar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0,0,0,0.55), rgba(0,0,0,0.25));
+}
+
+.topbar-inner {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2rem;
+}
+
+.topbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+#info {
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+.mini-table-wrapper {
+  margin-top: 0.5rem;
+}
+
+.table-compact {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.table-compact th,
+.table-compact td {
+  padding: 0.25rem 0.5rem;
+}
+/* ===== Opciones del dashboard colaborador ===== */
+.options-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+
+.options-list li {
+  margin: 0;
+}
+
+.options-list a {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  text-decoration: none;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  color: #111827;
+  transition:
+    background 0.2s ease,
+    transform 0.1s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
+}
+
+.options-list a:hover {
+  background: #2563eb;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px rgba(37, 99, 235, 0.2);
+}
+
+.option-title {
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+}
+
+.option-subtitle {
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+/* Página de inicio / login */
+.container-auth {
+  max-width: 1100px;
+  margin: 2rem auto 3rem;
+}
+
+.card-auth {
+  max-width: 480px;
+  margin: 0 auto 2rem;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+.normas-list {
+  padding-left: 1.1rem;
+  margin: 0;
+}
+
+.normas-list li {
+  margin-bottom: 0.5rem;
+}
+/* === Formulario de acceso (login) === */
+
+/* Contenido de la tarjeta de login */
+.card-auth {
+  max-width: 480px;
+  margin: 0 auto 2rem;
+}
+
+/* Formulario en columna con separación entre campos */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* Cada grupo (label + input + mensaje) */
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Inputs del login más cómodos */
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid #d1d5db;
+  font-size: 0.95rem;
+}
+
+/* Encabezado del card de login con aire */
+.card-auth .card-header {
+  margin-bottom: 1rem;
+}
+
+/* Botón de login ocupa todo el ancho (ya tienes .btn-full, lo reforzamos) */
+.btn-primary.btn-full {
+  width: 100%;
+}
+
+/* Mensaje de error debajo del botón */
+.msg {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.msg-error {
+  color: #b91c1c;
+}
+
+.msg-success {
+  color: #166534;
+}
+
+

@@ -2,40 +2,53 @@ package com.empresa.turnos.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
-@Table(name = "marcacion")
-public class Marcacion {
+    public class Marcacion {
 
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+        @Id
+        @GeneratedValue(strategy = GenerationType.IDENTITY)
+        private Long id;
 
-    private LocalDateTime fechaHora;
+        @ManyToOne
+        @JoinColumn(name = "colaborador_id")
+        @JsonIgnoreProperties({"marcaciones", "horarios", "jornadas"})  // ← evita recursión
+        private Colaborador colaborador;
 
-    @Column(length = 10)    // ENTRADA / SALIDA (si prefieres enum cámbialo)
-    private String tipo;
+        private LocalDateTime fechaHora;
+        private String origen;
 
-    @Column(length = 20)    // RELOJ / WEB / MOVIL
-    private String origen;
+        @Enumerated(EnumType.STRING)
+        private Tipo tipo;
 
-    @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "colaborador_id", nullable = false)
-    private Colaborador colaborador;
-    
-    @ManyToOne
-    @JoinColumn(name = "jornada_id")
-    private Jornada jornada;
+        @ManyToOne
+        @JoinColumn(name = "jornada_id", nullable = true)
+        @JsonIgnoreProperties({"marcaciones"})
+        private Jornada jornada;
 
-    // getters & setters
+        public enum Tipo {
+            INGRESO, INICIO_REFRIGERIO, FIN_REFRIGERIO, SALIDA
+        }
+
+    // getters y setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
-    public LocalDateTime getFechaHora() { return fechaHora; }
-    public void setFechaHora(LocalDateTime fechaHora) { this.fechaHora = fechaHora; }
-    public String getTipo() { return tipo; }
-    public void setTipo(String tipo) { this.tipo = tipo; }
-    public String getOrigen() { return origen; }
-    public void setOrigen(String origen) { this.origen = origen; }
+
     public Colaborador getColaborador() { return colaborador; }
     public void setColaborador(Colaborador colaborador) { this.colaborador = colaborador; }
+
+    public LocalDateTime getFechaHora() { return fechaHora; }
+    public void setFechaHora(LocalDateTime fechaHora) { this.fechaHora = fechaHora; }
+
+    public String getOrigen() { return origen; }
+    public void setOrigen(String origen) { this.origen = origen; }
+
+    public Tipo getTipo() { return tipo; }
+    public void setTipo(Tipo tipo) { this.tipo = tipo; }
+
+    public Jornada getJornada() { return jornada; }
+    public void setJornada(Jornada jornada) { this.jornada = jornada; }
 }
+
 

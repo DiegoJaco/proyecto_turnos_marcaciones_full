@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Colaborador - Solicitud de Permisos</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Solicitar permisos</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Nuevo permiso</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-colaborador.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <form id="formPermiso">
+        <div class="form-grid">
+          <div>
+            <label for="tipo">Tipo de permiso</label>
+            <select id="tipo" required>
+              <option value="">-- Seleccione --</option>
+              <option value="VACACIONES">Vacaciones</option>
+              <option value="MEDICA">Médica</option>
+              <option value="LICENCIA">Licencia</option>
+              <option value="OTRO">Otro</option>
+            </select>
+          </div>
+          <div>
+            <label for="fechaInicio">Fecha inicio</label>
+            <input type="date" id="fechaInicio" required>
+          </div>
+          <div>
+            <label for="fechaFin">Fecha fin</label>
+            <input type="date" id="fechaFin" required>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label for="motivo">Motivo</label>
+            <textarea id="motivo" required placeholder="Describa el motivo del permiso..."></textarea>
+          </div>
+        </div>
+
+        <div style="margin-top:1rem;">
+          <button type="submit" class="btn btn-primary">Enviar solicitud</button>
+        </div>
+      </form>
+
+      <div id="msg"></div>
+    </section>
+
+    <section>
+      <h2>Mis permisos solicitados</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo</th>
+            <th>Fecha inicio</th>
+            <th>Fecha fin</th>
+            <th>Motivo</th>
+            <th>Estado</th>
+            <th>Aprobado por</th>
+            <th>Fecha decisión</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyPermisos">
+          <tr><td colspan="7">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('COLABORADOR');
+    if (!user) { /* redirigido */ }
+
+    const msg   = document.getElementById('msg');
+    const tbody = document.getElementById('tbodyPermisos');
+
+    function formatearFecha(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString();
+    }
+
+    function formatearFechaHora(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+    }
+
+    async function cargarPermisos() {
+      tbody.innerHTML = '<tr><td colspan="7">Cargando...</td></tr>';
+      try {
+        const res = await fetch(`/api/permisos/colaborador/${user.id}`);
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="7">Error al cargar permisos</td></tr>';
+          return;
+        }
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7">No tienes permisos registrados</td></tr>';
+          return;
+        }
+        tbody.innerHTML = '';
+        data.forEach(p => {
+          const tr = document.createElement('tr');
+
+          const tipo   = (p.tipo   || '').toString().toUpperCase();
+          const estado = (p.estado || '').toString().toUpperCase();
+
+          let badgeClass = 'badge-pendiente';
+          if (estado === 'APROBADO')  badgeClass = 'badge-aprobado';
+          if (estado === 'RECHAZADO') badgeClass = 'badge-rechazado';
+
+          let aprobadoPor = '-';
+          if (p.supervisor) {
+            aprobadoPor = `${p.supervisor.nombres || ''} ${p.supervisor.apellidos || ''}`.trim();
+          } else if (p.aprobadoPor != null) {
+            aprobadoPor = `ID ${p.aprobadoPor}`;
+          }
+
+          tr.innerHTML = `
+            <td>${tipo}</td>
+            <td>${formatearFecha(p.fechaInicio)}</td>
+            <td>${formatearFecha(p.fechaFin)}</td>
+            <td>${p.motivo || ''}</td>
+            <td><span class="badge ${badgeClass}">${estado || 'PENDIENTE'}</span></td>
+            <td>${aprobadoPor}</td>
+            <td>${p.fechaDecision ? formatearFechaHora(p.fechaDecision) : '-'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="7">Error de conexión</td></tr>';
+      }
+    }
+
+    document.getElementById('formPermiso').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      msg.textContent = '';
+      msg.style.color = '#000';
+
+      const tipo        = document.getElementById('tipo').value;
+      const fechaInicio = document.getElementById('fechaInicio').value;
+      const fechaFin    = document.getElementById('fechaFin').value;
+      const motivo      = document.getElementById('motivo').value.trim();
+
+      if (!tipo || !fechaInicio || !fechaFin || !motivo) {
+        msg.textContent = 'Completa todos los campos.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      if (fechaFin < fechaInicio) {
+        msg.textContent = 'La fecha fin no puede ser anterior a la fecha inicio.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/permisos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            colaboradorId: user.id,
+            tipo,
+            fechaInicio,
+            fechaFin,
+            motivo
+          })
+        });
+
+        if (!res.ok) {
+          let detalle = 'Error al registrar el permiso.';
+          try {
+            const err = await res.json();
+            detalle = err.detail || err.message || detalle;
+          } catch (_) {}
+          msg.textContent = detalle;
+          msg.style.color = 'red';
+          return;
+        }
+
+        msg.textContent = 'Solicitud enviada correctamente. Estado inicial: PENDIENTE.';
+        msg.style.color = 'green';
+        e.target.reset();
+
+        cargarPermisos();
+      } catch {
+        msg.textContent = 'Error de conexión con el servidor.';
+        msg.style.color = 'red';
+      }
+    });
+
+    cargarPermisos();
+  </script>
+</body>
+</html>
+
+
+

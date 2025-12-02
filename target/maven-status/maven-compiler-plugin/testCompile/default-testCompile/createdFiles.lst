@@ -1,0 +1,5 @@
+com\empresa\turnos\web\MarcacionControllerTest.class
+com\empresa\turnos\service\MarcacionServiceTest.class
+com\empresa\turnos\integration\FullFlowMarcacionIT.class
+com\empresa\turnos\repository\MarcacionRepositoryTest.class
+com\empresa\turnos\service\PermisoServiceTest.class

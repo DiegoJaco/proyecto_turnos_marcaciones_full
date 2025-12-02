@@ -1,10 +1,13 @@
+// src/main/java/com/empresa/turnos/repository/ColaboradorRepository.java
 package com.empresa.turnos.repository;
 
-import com.empresa.turnos.entity.Colaborador;
-import org.springframework.data.jpa.repository.JpaRepository;
-
 import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import com.empresa.turnos.entity.Colaborador;
 
 public interface ColaboradorRepository extends JpaRepository<Colaborador, Long> {
-    Optional<Colaborador> findByDocumento(String documento);
+    Optional<Colaborador> findByDocumentoAndActivoTrue(String documento);
 }
+
+
+

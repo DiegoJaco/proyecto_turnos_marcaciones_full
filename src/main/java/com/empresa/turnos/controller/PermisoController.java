@@ -1,14 +1,13 @@
 package com.empresa.turnos.controller;
 
-import java.util.List;
-
-import org.springframework.http.ResponseEntity;
+import com.empresa.turnos.dto.PermisoRequestDTO;
+import com.empresa.turnos.dto.PermisoDecisionDTO;
+import com.empresa.turnos.entity.Permiso;
+import com.empresa.turnos.service.PermisoService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
-import com.empresa.turnos.dto.PermisoRequestDTO;
-import com.empresa.turnos.entity.Permiso;
-import com.empresa.turnos.enums.EstadoPermiso;
-import com.empresa.turnos.service.PermisoService;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/permisos")
@@ -20,26 +19,51 @@ public class PermisoController {
         this.permisoService = permisoService;
     }
 
+    // === Colaborador: crear permiso ===
     @PostMapping
-    public ResponseEntity<Permiso> crear(@RequestBody PermisoRequestDTO dto) {
-        return ResponseEntity.ok(permisoService.crear(dto));
+    public Permiso crear(@Valid @RequestBody PermisoRequestDTO dto) {
+        return permisoService.crear(dto);
     }
 
-    @PostMapping("/{id}/aprobar")
-    public ResponseEntity<Permiso> aprobar(@PathVariable Long id) {
-        return ResponseEntity.ok(permisoService.aprobar(id));
+    // === Colaborador: ver sus permisos ===
+    @GetMapping("/colaborador/{idColab}")
+    public List<Permiso> listarPorColaborador(@PathVariable Long idColab) {
+        return permisoService.listarPorColaborador(idColab);
     }
 
-    @PostMapping("/{id}/rechazar")
-    public ResponseEntity<Permiso> rechazar(@PathVariable Long id) {
-        return ResponseEntity.ok(permisoService.rechazar(id));
-    }
-
+    // === Supervisor: listar por estado o todos ===
     @GetMapping
-    public ResponseEntity<List<Permiso>> listarPorEstado(@RequestParam(required = false) EstadoPermiso estado) {
-        if (estado == null) estado = EstadoPermiso.PENDIENTE;
-        return ResponseEntity.ok(permisoService.listarPorEstado(estado));
+    public List<Permiso> listarPorEstado(
+            @RequestParam(name = "estado", required = false) String estado
+    ) {
+        if (estado == null || estado.isBlank()
+                || "TODOS".equalsIgnoreCase(estado)) {
+            return permisoService.listarTodos();
+        }
+
+        Permiso.Estado e = Permiso.Estado.valueOf(estado.toUpperCase());
+        return permisoService.listarPorEstado(e);
+    }
+
+    // === Supervisor: aprobar permiso ===
+    @PutMapping("/{id}/aprobar")
+    public Permiso aprobar(@PathVariable Long id,
+                           @RequestBody(required = false) PermisoDecisionDTO dto) {
+        Long supervisorId = dto != null ? dto.getSupervisorId() : null;
+        return permisoService.aprobar(id, supervisorId);
+    }
+
+    // === Supervisor: rechazar permiso ===
+    @PutMapping("/{id}/rechazar")
+    public Permiso rechazar(@PathVariable Long id,
+                            @RequestBody PermisoDecisionDTO dto) {
+        Long supervisorId = dto.getSupervisorId();
+        String motivo = dto.getMotivo();
+        return permisoService.rechazar(id, supervisorId, motivo);
     }
 }
+
+
+
 
 

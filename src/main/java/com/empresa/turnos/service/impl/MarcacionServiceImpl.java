@@ -1,113 +1,145 @@
 package com.empresa.turnos.service.impl;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
-
+import com.empresa.turnos.entity.Colaborador;
+import com.empresa.turnos.entity.Marcacion;
+import com.empresa.turnos.exception.NotFoundException;
+import com.empresa.turnos.repository.ColaboradorRepository;
+import com.empresa.turnos.repository.MarcacionRepository;
+import com.empresa.turnos.service.JornadaService;
+import com.empresa.turnos.service.MarcacionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.empresa.turnos.dto.MarcacionRequestDTO;
-import com.empresa.turnos.entity.*;
-import com.empresa.turnos.enums.TipoMarcacion;
-import com.empresa.turnos.exception.BusinessException;
-import com.empresa.turnos.exception.NotFoundException;
-import com.empresa.turnos.repository.*;
-import com.empresa.turnos.service.*;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
-public class MarcacionServiceImpl implements com.empresa.turnos.service.MarcacionService {
+@Transactional
+public class MarcacionServiceImpl implements MarcacionService {
 
-    private final ColaboradorRepository colaboradorRepository;
-    private final TurnoRepository turnoRepository;
-    private final HorarioRepository horarioRepository;
     private final MarcacionRepository marcacionRepository;
+    private final ColaboradorRepository colaboradorRepository;
     private final JornadaService jornadaService;
-    private final FaltaTardanzaService faltaTardanzaService;
-    private final HoraExtraService horaExtraService;
-    private final PermisoRepository permisoRepository;
 
-    public MarcacionServiceImpl(
-            ColaboradorRepository colaboradorRepository,
-            TurnoRepository turnoRepository,
-            HorarioRepository horarioRepository,
-            MarcacionRepository marcacionRepository,
-            JornadaService jornadaService,
-            FaltaTardanzaService faltaTardanzaService,
-            HoraExtraService horaExtraService,
-            PermisoRepository permisoRepository) {
-        this.colaboradorRepository = colaboradorRepository;
-        this.turnoRepository = turnoRepository;
-        this.horarioRepository = horarioRepository;
+    public MarcacionServiceImpl(MarcacionRepository marcacionRepository,
+                                ColaboradorRepository colaboradorRepository,
+                                JornadaService jornadaService) {
         this.marcacionRepository = marcacionRepository;
+        this.colaboradorRepository = colaboradorRepository;
         this.jornadaService = jornadaService;
-        this.faltaTardanzaService = faltaTardanzaService;
-        this.horaExtraService = horaExtraService;
-        this.permisoRepository = permisoRepository;
     }
 
     @Override
-    @Transactional
-    public Marcacion registrarMarcacion(MarcacionRequestDTO dto) {
-        var col = colaboradorRepository.findById(dto.getColaboradorId())
-            .orElseThrow(() -> new NotFoundException("Colaborador no encontrado"));
+    public Marcacion registrar(Long colaboradorId, Marcacion.Tipo tipo) {
+        Colaborador col = colaboradorRepository.findById(colaboradorId)
+                .orElseThrow(() -> new NotFoundException("Colaborador no encontrado"));
 
-        // Si tiene permiso en la fecha, permitimos marcación pero NO calculamos falta/tardanza
-        var fecha = dto.getFechaHora().toLocalDate();
-        var permisos = permisoRepository
-            .findByColaborador_IdAndFechaInicioLessThanEqualAndFechaFinGreaterThanEqual(col.getId(), fecha, fecha);
-        boolean enPermiso = permisos != null && !permisos.isEmpty();
+        LocalDateTime ahora = LocalDateTime.now();
+        LocalDate fecha = ahora.toLocalDate();
 
-        // Obtener horario/turno segun día de semana
-        String dia = dto.getFechaHora().getDayOfWeek().name().substring(0,3); // MON,TUE... o usa tu convención
-        var horarioOpt = horarioRepository.findFirstByColaborador_IdAndDiaSemana(col.getId(), dia);
-        if (horarioOpt.isEmpty()) {
-            if (!enPermiso) throw new BusinessException("No existe horario para el día " + dia);
+        LocalDateTime inicioDia = fecha.atStartOfDay();
+        LocalDateTime finDia = fecha.plusDays(1).atStartOfDay().minusSeconds(1);
+
+        // 1) No repetir el mismo tipo en el mismo día
+        boolean yaExiste = marcacionRepository
+                .existsByColaborador_IdAndTipoAndFechaHoraBetween(
+                        colaboradorId, tipo, inicioDia, finDia
+                );
+        if (yaExiste) {
+            throw new IllegalStateException(
+                    "Ya existe una marcación de tipo " + tipo + " para hoy."
+            );
         }
-        Long turnoId = horarioOpt.map(Horario::getTurno).map(Turno::getId).orElse(null);
 
-        // Asegurar jornada
-        var jornada = jornadaService.obtenerOCrear(col.getId(), fecha, turnoId);
+        // 2) Reglas especiales
 
-        // Guardar marcación
+        // FIN_REFRIGERIO: solo si han pasado al menos 55 minutos desde INICIO_REFRIGERIO
+        if (tipo == Marcacion.Tipo.FIN_REFRIGERIO) {
+            var inicioRefOpt = marcacionRepository
+                    .findTopByColaborador_IdAndTipoOrderByFechaHoraDesc(
+                            colaboradorId, Marcacion.Tipo.INICIO_REFRIGERIO);
+
+            var inicioRef = inicioRefOpt.orElseThrow(
+                    () -> new IllegalStateException(
+                            "No hay INICIO_REFRIGERIO registrado para hoy."
+                    )
+            );
+
+            long minutos = Duration.between(inicioRef.getFechaHora(), ahora).toMinutes();
+            if (minutos < 55) {
+                throw new IllegalStateException(
+                        "Debe transcurrir al menos 55 minutos entre INICIO y FIN de refrigerio."
+                );
+            }
+        }
+
+        // SALIDA: solo si han pasado 8 horas desde INGRESO
+        if (tipo == Marcacion.Tipo.SALIDA) {
+            var ingresoOpt = marcacionRepository
+                    .findTopByColaborador_IdAndTipoAndFechaHoraBetweenOrderByFechaHoraAsc(
+                            colaboradorId,
+                            Marcacion.Tipo.INGRESO,
+                            inicioDia,
+                            finDia
+                    );
+
+            var ingreso = ingresoOpt.orElseThrow(
+                    () -> new IllegalStateException(
+                            "No hay marcación de INGRESO para hoy."
+                    )
+            );
+
+            long minutos = Duration.between(ingreso.getFechaHora(), ahora).toMinutes();
+            if (minutos < 8 * 60) {
+                throw new IllegalStateException(
+                        "La SALIDA sólo puede marcarse luego de 8 horas desde el INGRESO."
+                );
+            }
+        }
+
+        // 3) Registrar marcación
         Marcacion m = new Marcacion();
         m.setColaborador(col);
-        m.setFechaHora(dto.getFechaHora());
-        m.setOrigen(dto.getOrigen().name());
-        m.setTipo(dto.getTipo().name());
-        m = marcacionRepository.save(m);
+        m.setFechaHora(ahora);
+        m.setTipo(tipo);
+        m.setOrigen("WEB");
 
-        // Reglas de negocio básicas:
-        var turno = (turnoId != null) ? turnoRepository.findById(turnoId).orElse(null) : null;
-        if (dto.getTipo() == TipoMarcacion.ENTRADA) {
-            jornada.setHoraEntrada(dto.getFechaHora().toLocalTime());
-            // Calcular tardanza
-            if (!enPermiso && turno != null) {
-                LocalTime sup = turno.getHoraInicio();
-                int tol = turno.getMinutosTolerancia() != null ? turno.getMinutosTolerancia() : 0;
-                long diff = ChronoUnit.MINUTES.between(sup, jornada.getHoraEntrada());
-                int tardanza = (int)Math.max(0, diff - tol);
-                jornada.setMinutosTardanza(tardanza);
-                if (tardanza > 0) {
-                    faltaTardanzaService.registrar(col.getId(), fecha,
-                        com.empresa.turnos.enums.TipoFaltaTardanza.TARDANZA, tardanza, "Tardanza por entrada tardía");
-                }
-            }
-        } else { // SALIDA
-            jornada.setHoraSalida(dto.getFechaHora().toLocalTime());
-            // Calcular horas extra simples (si sale después de hora_fin)
-            if (!enPermiso && turno != null && jornada.getHoraSalida() != null) {
-                long extra = ChronoUnit.MINUTES.between(turno.getHoraFin(), jornada.getHoraSalida());
-                int minutosExtra = (int)Math.max(0, extra);
-                jornada.setMinutosExtra(minutosExtra);
-                if (minutosExtra > 0) {
-                    horaExtraService.detectarOAumentar(col.getId(), fecha, minutosExtra);
-                }
-            }
-            // Cerrar jornada
-            jornadaService.cerrarSiCorresponde(col.getId(), fecha);
+        Marcacion guardada = marcacionRepository.save(m);
+
+        // 4) Al marcar SALIDA generamos/actualizamos la jornada del día
+        if (tipo == Marcacion.Tipo.SALIDA) {
+            jornadaService.generarJornada(colaboradorId, fecha);
         }
 
-        return m;
+        return guardada;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Marcacion> ultimasPorColaborador(Long colaboradorId) {
+        return marcacionRepository
+                .findTop10ByColaborador_IdOrderByFechaHoraDesc(colaboradorId);
+    }
+
+    // 🔹 NUEVO: usado por el supervisor para filtrar marcaciones
+    @Override
+    @Transactional(readOnly = true)
+    public List<Marcacion> buscarPorFiltros(Long colaboradorId, LocalDate fecha) {
+        LocalDate f = (fecha != null) ? fecha : LocalDate.now();
+
+        LocalDateTime desde = f.atStartOfDay();
+        LocalDateTime hasta = f.plusDays(1).atStartOfDay().minusSeconds(1);
+
+        if (colaboradorId != null) {
+            return marcacionRepository
+                    .findByColaborador_IdAndFechaHoraBetweenOrderByFechaHoraAsc(
+                            colaboradorId, desde, hasta
+                    );
+        } else {
+            return marcacionRepository
+                    .findByFechaHoraBetweenOrderByFechaHoraAsc(desde, hasta);
+        }
     }
 }

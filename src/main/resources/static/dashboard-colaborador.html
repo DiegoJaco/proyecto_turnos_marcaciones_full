@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard Colaborador</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="page">
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <h1>Dashboard Colaborador</h1>
+      <p id="userInfo" class="topbar-user"></p>
+    </div>
+    <button class="btn btn-logout" type="button" onclick="logout()">Cerrar sesión</button>
+  </div>
+</header>
+
+<main class="container container-split">
+  <!-- COLUMNA IZQUIERDA: MARCACIÓN -->
+  <section class="card">
+    <div class="card-header">
+      <h2>Marcación</h2>
+      <div class="subtext">Hora actual: <span id="horaActual"></span></div>
+    </div>
+
+    <div class="card-body">
+      <div class="field-group">
+        <label class="label">Tipo de marcación</label>
+        <div class="radio-group">
+          <label><input type="radio" name="tipoMarcacion" value="INGRESO" checked> Ingreso</label>
+          <label><input type="radio" name="tipoMarcacion" value="INICIO_REFRIGERIO"> Inicio refrigerio</label>
+          <label><input type="radio" name="tipoMarcacion" value="FIN_REFRIGERIO"> Término refrigerio</label>
+          <label><input type="radio" name="tipoMarcacion" value="SALIDA"> Salida</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <button id="btnMarcar" class="btn-primary" type="button">Marcar</button>
+      </div>
+
+      <div id="msgMarcacion" class="msg"></div>
+
+      <hr class="divider">
+
+      <h3>Mis marcaciones de hoy</h3>
+      <div id="marcacionesHoy" class="table-wrapper mini-table-wrapper">
+        Cargando...
+      </div>
+    </div>
+  </section>
+
+  <!-- COLUMNA DERECHA: OPCIONES DEL COLABORADOR -->
+  <section class="card card-side">
+    <div class="card-header">
+      <h2>Opciones</h2>
+    </div>
+    <div class="card-body">
+      <ul class="options-list">
+        <li>
+          <a href="/colaborador-permisos.html">
+            <span class="option-title">Solicitar permisos</span>
+            <span class="option-subtitle">Vacaciones, licencias y otros permisos</span>
+          </a>
+        </li>
+        <li>
+          <a href="/colaborador-marcaciones.html">
+            <span class="option-title">Ver mis marcaciones</span>
+            <span class="option-subtitle">Entradas, salidas y refrigerios</span>
+          </a>
+        </li>
+        <li>
+          <a href="/colaborador-jornadas.html">
+            <span class="option-title">Revisar mi jornada</span>
+            <span class="option-subtitle">Turnos, tardanzas y horas extra</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script src="/js/app-auth.js"></script>
+<script>
+  // === 1) Autenticación (OJO: COLABORADOR) ===
+  const user = getUserOrRedirect('COLABORADOR');
+  if (!user) {
+    console.warn('Usuario no válido para dashboard colaborador');
+    // getUserOrRedirect ya redirige
+  } else {
+    document.getElementById('userInfo').textContent =
+      `Conectado como: ${user.nombres} ${user.apellidos} (${user.documento})`;
+  }
+
+  // === 2) Reloj en vivo ===
+  const spanHoraActual = document.getElementById('horaActual');
+  function actualizarReloj() {
+    const ahora = new Date();
+    spanHoraActual.textContent = ahora.toLocaleString();
+  }
+  actualizarReloj();
+  setInterval(actualizarReloj, 1000);
+
+  // === 3) Helper de fecha (AAAA-MM-DD) ===
+  function getHoyISO() {
+    const hoy = new Date();
+    hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+    return hoy.toISOString().slice(0, 10);
+  }
+
+  // === 4) Cargar marcaciones de HOY del colaborador ===
+  const marcacionesHoyDiv = document.getElementById('marcacionesHoy');
+
+  async function cargarMarcacionesHoy() {
+    marcacionesHoyDiv.textContent = 'Cargando...';
+
+    try {
+      const res = await fetch(`/api/marcaciones/colaborador/${encodeURIComponent(user.id)}`);
+      if (!res.ok) throw new Error();
+
+      let data = await res.json();
+      const hoyStr = getHoyISO();
+
+      data = data.filter(m => m.fechaHora && m.fechaHora.startsWith(hoyStr));
+
+      if (!Array.isArray(data) || data.length === 0) {
+        marcacionesHoyDiv.textContent = 'No tienes marcaciones registradas hoy.';
+        return;
+      }
+
+      data.sort((a, b) => a.fechaHora.localeCompare(b.fechaHora));
+
+      let rows = '';
+      data.forEach(m => {
+        const d = new Date(m.fechaHora);
+        const horaTxt = isNaN(d.getTime()) ? '' : d.toLocaleTimeString();
+        rows += `
+          <tr>
+            <td>${horaTxt}</td>
+            <td>${m.tipo || '-'}</td>
+            <td>${m.origen || '-'}</td>
+          </tr>
+        `;
+      });
+
+      marcacionesHoyDiv.innerHTML = `
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Tipo</th>
+              <th>Origen</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      `;
+    } catch (e) {
+      console.error(e);
+      marcacionesHoyDiv.textContent = 'Error al cargar las marcaciones de hoy.';
+    }
+  }
+
+  // === 5) Registrar marcación ===
+  const btnMarcar = document.getElementById('btnMarcar');
+  const msgMarcacion = document.getElementById('msgMarcacion');
+
+  btnMarcar.addEventListener('click', async () => {
+    msgMarcacion.textContent = '';
+    msgMarcacion.className = 'msg';
+
+    const checked = document.querySelector('input[name="tipoMarcacion"]:checked');
+    if (!checked) {
+      msgMarcacion.textContent = 'Selecciona un tipo de marcación.';
+      msgMarcacion.className = 'msg msg-error';
+      return;
+    }
+    const tipo = checked.value;
+
+    try {
+      const res = await fetch('/api/marcaciones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          colaboradorId: user.id,
+          tipo
+        })
+      });
+
+      if (!res.ok) {
+        let detalle = 'No se pudo registrar la marcación.';
+        try {
+          const err = await res.json();
+          detalle = err.detail || err.message || detalle;
+        } catch (_) {}
+        msgMarcacion.textContent = detalle;
+        msgMarcacion.className = 'msg msg-error';
+        return;
+      }
+
+      const data = await res.json();
+      msgMarcacion.textContent =
+        `Marcación registrada: ${data.tipo || tipo} a las ${data.fechaHora || ''}`;
+      msgMarcacion.className = 'msg msg-success';
+
+      await cargarMarcacionesHoy();
+    } catch (e) {
+      console.error(e);
+      msgMarcacion.textContent = 'Error de conexión con el servidor.';
+      msgMarcacion.className = 'msg msg-error';
+    }
+  });
+
+  // Cargar al entrar
+  cargarMarcacionesHoy();
+</script>
+</body>
+</html>

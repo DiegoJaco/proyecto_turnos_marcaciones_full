@@ -33,8 +33,8 @@ async function http(method, path, body=null, extraHeaders={}) {
 
 export const api = {
   // Auth
-  login: (username, password) => http('POST', API.login, { username, password }),
-  me:    () => http('GET', API.me),
+  login: (dni) => http('POST', API.login, { dni }),
+    me:    () => http('GET', API.me),
 
   // Turnos
   listTurnos: (page=0, size=10) => http('GET', `${API.turnos}?page=${page}&size=${size}`),

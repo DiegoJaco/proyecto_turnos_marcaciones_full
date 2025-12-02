@@ -1,11 +1,15 @@
 package com.empresa.turnos.service;
 
 import com.empresa.turnos.entity.FaltaTardanza;
-import com.empresa.turnos.enums.TipoFaltaTardanza;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface FaltaTardanzaService {
-    FaltaTardanza registrar(Long colaboradorId, LocalDate fecha, TipoFaltaTardanza tipo, Integer minutos, String observacion);
+
+    List<FaltaTardanza> listar(FaltaTardanza.Tipo tipo, LocalDate fecha);
+
+    FaltaTardanza actualizarObservacion(Long id, String observacion);
 }
+
 

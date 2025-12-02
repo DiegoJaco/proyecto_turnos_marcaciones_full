@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Supervisor - Faltas y Tardanzas</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Revisar faltas y tardanzas</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Faltas y tardanzas generadas</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-supervisor.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <div class="filters">
+        <div>
+          <label for="fTipo">Tipo:</label>
+          <select id="fTipo">
+            <option value="TODOS">Todos</option>
+            <option value="FALTA">Faltas</option>
+            <option value="TARDANZA">Tardanzas</option>
+          </select>
+        </div>
+        <div>
+          <label for="fFecha">Fecha:</label>
+          <input type="date" id="fFecha">
+        </div>
+        <button class="btn btn-primary" onclick="cargarFT()">Filtrar</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Colaborador</th>
+            <th>Tipo</th>
+            <th>Min. tardanza</th>
+            <th>Observación</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyFT">
+          <tr><td colspan="5">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('SUPERVISOR');
+    if (!user) { /* redirigido */ }
+
+    const tbody  = document.getElementById('tbodyFT');
+    const fTipo  = document.getElementById('fTipo');
+    const fFecha = document.getElementById('fFecha');
+
+    function formatearFecha(f) {
+      if (!f) return '';
+      const d = new Date(f);
+      return isNaN(d.getTime()) ? f : d.toLocaleDateString();
+    }
+
+    async function cargarFT() {
+      tbody.innerHTML = '<tr><td colspan="5">Cargando...</td></tr>';
+      try {
+        const tipo  = fTipo.value;
+        const fecha = fFecha.value;
+
+        const params = [];
+        if (tipo !== 'TODOS') params.push('tipo=' + encodeURIComponent(tipo));
+        if (fecha)            params.push('fecha=' + encodeURIComponent(fecha));
+
+        let url = '/api/faltas-tardanzas';
+        if (params.length) url += '?' + params.join('&');
+
+        const res = await fetch(url);
+        if (!res.ok) {
+          tbody.innerHTML = '<tr><td colspan="5">Error al cargar datos</td></tr>';
+          return;
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5">No hay registros con el filtro seleccionado</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        data.forEach(ft => {
+          const tr = document.createElement('tr');
+          const colabNombre = ft.colaborador
+            ? `${ft.colaborador.nombres || ''} ${ft.colaborador.apellidos || ''} (${ft.colaborador.documento || ''})`
+            : (ft.colaboradorId ? 'ID ' + ft.colaboradorId : '-');
+
+          tr.innerHTML = `
+            <td>${formatearFecha(ft.fecha)}</td>
+            <td>${colabNombre}</td>
+            <td>${ft.tipo || ''}</td>
+            <td>${ft.minutosTardanza ?? 0}</td>
+            <td>${ft.observacion || '-'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="5">Error de conexión</td></tr>';
+      }
+    }
+
+    cargarFT();
+  </script>
+</body>
+</html>
+
+

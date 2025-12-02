@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard Supervisor</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Dashboard Supervisor</h1>
+        <p id="info" class="topbar-user"></p>
+      </div>
+      <button class="btn btn-logout" type="button" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main class="container container-split">
+    <!-- Marcación -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Marcación</h2>
+        <p class="hora-actual">Hora actual: <span id="horaActual"></span></p>
+      </div>
+
+      <div class="card-body">
+        <div class="field-group">
+          <label class="label">Tipo de marcación</label>
+          <div class="radio-group">
+            <label><input type="radio" name="tipoMarcacion" value="INGRESO" checked> Ingreso</label>
+            <label><input type="radio" name="tipoMarcacion" value="INICIO_REFRIGERIO"> Inicio refrigerio</label>
+            <label><input type="radio" name="tipoMarcacion" value="FIN_REFRIGERIO"> Término refrigerio</label>
+            <label><input type="radio" name="tipoMarcacion" value="SALIDA"> Salida</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <button id="btnMarcar" class="btn-primary" type="button">Marcar</button>
+        </div>
+
+        <div id="msg" class="msg"></div>
+
+        <hr class="divider">
+
+        <h3>Mis marcaciones de hoy</h3>
+        <div id="marcacionesHoy" class="table-wrapper mini-table-wrapper">
+          Cargando...
+        </div>
+      </div>
+    </section>
+
+    <!-- Menú -->
+    <section class="card card-side">
+      <div class="card-header">
+        <h2>Opciones</h2>
+      </div>
+      <div class="card-body">
+        <ul class="options-list">
+          <li>
+            <a href="/supervisor-colaboradores.html">
+              <span class="option-title">Colaboradores</span>
+              <span class="option-subtitle">Registrar y gestionar datos de colaboradores</span>
+            </a>
+          </li>
+          <li>
+            <a href="/supervisor-turnos.html">
+              <span class="option-title">Turnos</span>
+              <span class="option-subtitle">Definir y editar horarios fijos de trabajo</span>
+            </a>
+          </li>
+          <li>
+            <a href="/supervisor-jornadas.html">
+              <span class="option-title">Jornadas</span>
+              <span class="option-subtitle">Revisar asistencia diaria y cierre de jornadas</span>
+            </a>
+          </li>
+          <li>
+            <a href="/supervisor-marcaciones.html">
+              <span class="option-title">Marcaciones</span>
+              <span class="option-subtitle">Ver entradas, salidas y refrigerios de colaboradores</span>
+            </a>
+          </li>
+          <li>
+            <a href="/supervisor-permisos.html">
+              <span class="option-title">Permisos</span>
+              <span class="option-subtitle">Revisar y aprobar solicitudes de permisos</span>
+            </a>
+          </li>
+          <li>
+            <a href="/supervisor-horas-extras.html">
+              <span class="option-title">Horas extra</span>
+              <span class="option-subtitle">Controlar y aprobar horas extra detectadas</span>
+            </a>
+          </li>
+          <li>
+            <a href="/supervisor-faltas-tardanzas.html">
+              <span class="option-title">Faltas y tardanzas</span>
+              <span class="option-subtitle">Analizar incidencias de asistencia del equipo</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    // === 1) Autenticación y cabecera ===
+    const user = getUserOrRedirect('SUPERVISOR');
+    if (user) {
+      document.getElementById('info').textContent =
+        `Conectado como: ${user.nombres} ${user.apellidos} (${user.documento})`;
+    }
+
+    // === 2) Reloj en vivo ===
+    function actualizarHora() {
+      const ahora = new Date();
+      document.getElementById('horaActual').textContent =
+        ahora.toLocaleString();
+    }
+    actualizarHora();
+    setInterval(actualizarHora, 1000);
+
+    // === 3) Helper de fecha (AAAA-MM-DD) ===
+    function getHoyISO() {
+      const hoy = new Date();
+      hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+      return hoy.toISOString().slice(0, 10);
+    }
+
+    // === 4) Cargar marcaciones SOLO de hoy (mismo formato que colaborador) ===
+    const marcacionesHoyDiv = document.getElementById('marcacionesHoy');
+
+    async function cargarMarcacionesHoy() {
+      marcacionesHoyDiv.textContent = 'Cargando...';
+
+      try {
+        const res = await fetch(`/api/marcaciones/colaborador/${encodeURIComponent(user.id)}`);
+        if (!res.ok) throw new Error();
+
+        let data = await res.json();
+        const hoyStr = getHoyISO();
+
+        // Filtrar solo las de hoy según fechaHora
+        data = data.filter(m => m.fechaHora && m.fechaHora.startsWith(hoyStr));
+
+        if (!Array.isArray(data) || data.length === 0) {
+          marcacionesHoyDiv.textContent = 'No tienes marcaciones registradas hoy.';
+          return;
+        }
+
+        // Ordenar por hora ascendente
+        data.sort((a, b) => a.fechaHora.localeCompare(b.fechaHora));
+
+        let rows = '';
+        data.forEach(m => {
+          const d = new Date(m.fechaHora);
+          const horaTxt = isNaN(d.getTime()) ? '' : d.toLocaleTimeString();
+          rows += `
+            <tr>
+              <td>${horaTxt}</td>
+              <td>${m.tipo || '-'}</td>
+              <td>${m.origen || '-'}</td>
+            </tr>
+          `;
+        });
+
+        marcacionesHoyDiv.innerHTML = `
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Tipo</th>
+                <th>Origen</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+        `;
+      } catch (e) {
+        console.error(e);
+        marcacionesHoyDiv.textContent = 'Error al cargar las marcaciones de hoy.';
+      }
+    }
+
+    // === 5) Enviar marcación ===
+    const btnMarcar = document.getElementById('btnMarcar');
+    const msg = document.getElementById('msg');
+
+    btnMarcar.addEventListener('click', async () => {
+      msg.textContent = '';
+      msg.className = 'msg';
+
+      const inputSeleccionado = document.querySelector('input[name="tipoMarcacion"]:checked');
+      if (!inputSeleccionado) {
+        msg.textContent = 'Selecciona un tipo de marcación.';
+        msg.className = 'msg msg-error';
+        return;
+      }
+      const tipo = inputSeleccionado.value;
+
+      try {
+        const res = await fetch('/api/marcaciones', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            colaboradorId: user.id,
+            tipo
+          })
+        });
+
+        if (!res.ok) {
+          let detalle = 'Error al registrar la marcación.';
+          try {
+            const err = await res.json();
+            detalle = err.detail || err.message || detalle;
+          } catch (_) {}
+          msg.textContent = detalle;
+          msg.className = 'msg msg-error';
+          return;
+        }
+
+        const data = await res.json();
+        msg.textContent = `Marcación registrada: ${data.tipo || tipo} a las ${data.fechaHora || ''}`;
+        msg.className = 'msg msg-success';
+
+        // Refrescar lista de marcaciones de hoy
+        await cargarMarcacionesHoy();
+      } catch (e) {
+        console.error(e);
+        msg.textContent = 'Error de conexión con el servidor.';
+        msg.className = 'msg msg-error';
+      }
+    });
+
+    // Cargar marcaciones al entrar
+    cargarMarcacionesHoy();
+  </script>
+</body>
+</html>
+
+
+
+
+

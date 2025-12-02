@@ -1,13 +1,23 @@
 package com.empresa.turnos.service;
 
-import java.util.List;
 import com.empresa.turnos.dto.PermisoRequestDTO;
 import com.empresa.turnos.entity.Permiso;
-import com.empresa.turnos.enums.EstadoPermiso;
+
+import java.util.List;
 
 public interface PermisoService {
+
     Permiso crear(PermisoRequestDTO dto);
-    Permiso aprobar(Long id);
-    Permiso rechazar(Long id);
-    List<Permiso> listarPorEstado(EstadoPermiso estado);
+
+    List<Permiso> listarPorColaborador(Long colaboradorId);
+
+    List<Permiso> listarPorEstado(Permiso.Estado estado);
+
+    List<Permiso> listarTodos();
+
+    Permiso aprobar(Long idPermiso, Long supervisorId);
+
+    Permiso rechazar(Long idPermiso, Long supervisorId, String motivo);
 }
+
+

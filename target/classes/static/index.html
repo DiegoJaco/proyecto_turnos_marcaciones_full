@@ -1,53 +1,150 @@
-
 <!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard – Turnos & Marcaciones</title>
-  
-<!-- Tailwind vía CDN para prototipado rápido -->
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="./css/styles.css">
-<header class="border-b bg-white">
-  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-    <a href="./index.html" class="text-xl font-semibold">Sistema de Turnos y Marcaciones</a>
-    <nav class="flex gap-4 items-center">
-      <a href="./turnos.html" class="hover:underline">Turnos</a>
-      <a href="./marcaciones.html" class="hover:underline">Marcaciones</a>
-      <a href="./login.html" id="navLogin" class="hover:underline">Login</a>
-      <button id="btnLogout" class="hidden text-sm px-3 py-1 border rounded">Salir</button>
-    </nav>
-  </div>
-</header>
-
+  <title>Control de Turnos y Marcaciones</title>
+  <link rel="stylesheet" href="/css/app.css">
+<script defer src="/js/app-auth.js"></script>
+    <script defer src="/js/login.js"></script>
 </head>
-<body class="bg-gray-50">
-  <main class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-semibold mb-4">Dashboard</h1>
-    <div class="grid md:grid-cols-3 gap-4">
-      <a href="./turnos.html" class="block p-4 bg-white rounded-xl shadow hover:shadow-md transition">
-        <h2 class="font-medium mb-1">Gestión de Turnos</h2>
-        <p class="text-sm text-gray-600">Crear, editar y listar turnos con paginación.</p>
-      </a>
-      <a href="./marcaciones.html" class="block p-4 bg-white rounded-xl shadow hover:shadow-md transition">
-        <h2 class="font-medium mb-1">Marcaciones</h2>
-        <p class="text-sm text-gray-600">Registrar, editar y listar marcaciones.</p>
-      </a>
-      <a href="./login.html" class="block p-4 bg-white rounded-xl shadow hover:shadow-md transition">
-        <h2 class="font-medium mb-1">Autenticación</h2>
-        <p class="text-sm text-gray-600">Inicia sesión para acceder a funciones protegidas.</p>
-      </a>
+<body class="page">
+
+ 
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Control de turnos y marcaciones</h1>
+        <p class="topbar-user">Diebold Nixdorf – Acceso al sistema</p>
+      </div>
     </div>
+  </header>
+
+  <main class="container container-auth">
+    <!-- TARJETA LOGIN -->
+    <section class="card card-auth">
+  <div class="card-header">
+    <h2>Ingresar al sistema</h2>
+    <p class="subtext">Use su DNI y contraseña para acceder.</p>
+  </div>
+
+  <div class="card-body">
+
+    <form id="loginForm" class="form">
+
+      <!-- DNI -->
+      <div class="field field-spacing">
+        <label for="dni" class="label">DNI</label>
+        <input
+          id="dni"
+          name="dni"
+          type="text"
+          class="input"
+          minlength="8"
+          maxlength="12"
+          autocomplete="off"
+          required
+        >
+      </div>
+
+      <!-- CONTRASEÑA -->
+      <div class="field field-spacing">
+        <label for="password" class="label">Contraseña</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          class="input"
+          placeholder="Ingrese su contraseña"
+          required
+        >
+      </div>
+
+      <!-- BOTÓN -->
+      <div class="field field-spacing">
+        <button type="submit" class="btn-primary btn-full">
+          Ingresar
+        </button>
+      </div>
+
+      <!-- Mensaje de error -->
+      <p id="msg" class="msg msg-error"></p>
+
+    </form>
+
+  </div>
+</section>
+
+    <!-- NORMAS + SANCIONES -->
+    <section class="info-grid">
+      <!-- NORMAS -->
+      <article class="card">
+        <div class="card-header">
+          <h2>Normas de marcación</h2>
+        </div>
+        <div class="card-body">
+          <ol class="normas-list">
+            <li><strong>Marcación de ingreso:</strong> el colaborador debe marcar su INGRESO al iniciar la jornada, dentro del rango de tolerancia del turno asignado.</li>
+            <li><strong>Marcación de refrigerio:</strong> es obligatorio marcar INICIO_REFRIGERIO al salir y FIN_REFRIGERIO al retornar. El tiempo mínimo de refrigerio es de 55 minutos.</li>
+            <li><strong>Marcación de salida:</strong> la SALIDA debe registrarse al finalizar la jornada, luego de cumplir las horas establecidas en el turno.</li>
+            <li><strong>Credenciales personales:</strong> el usuario y acceso al sistema son personales e intransferibles. Está prohibido marcar por otro colaborador.</li>
+            <li><strong>Olvido de marcación:</strong> en caso de omisión, el colaborador debe informar al supervisor dentro de las 24 horas para regularizar.</li>
+            <li><strong>Permisos y ausencias:</strong> toda ausencia programada (vacaciones, licencia, cita médica, etc.) debe registrarse como permiso y contar con aprobación del supervisor.</li>
+            <li><strong>Horas extra:</strong> solo serán válidas las horas extra autorizadas y con marcaciones correctas de ingreso/salida.</li>
+          </ol>
+        </div>
+      </article>
+
+      <!-- SANCIONES -->
+      <article class="card">
+        <div class="card-header">
+          <h2>Sanciones por incumplimiento</h2>
+        </div>
+        <div class="card-body">
+          <ul class="normas-list">
+            <li>
+              <strong>Tardanzas reiteradas</strong><br>
+              <span class="subtext">
+                • Llamada de atención verbal o escrita.<br>
+                • Registro de tardanza en el sistema, considerado en evaluaciones de desempeño.
+              </span>
+            </li>
+            <li>
+              <strong>No registrar ingreso o salida</strong><br>
+              <span class="subtext">
+                • Descuento de horas no trabajadas según política interna.<br>
+                • Observación escrita si el comportamiento es recurrente.
+              </span>
+            </li>
+            <li>
+              <strong>Marcación por otra persona o manipulación del sistema</strong><br>
+              <span class="subtext">
+                • Reporte inmediato a Recursos Humanos.<br>
+                • Proceso disciplinario de acuerdo al reglamento interno (sanción severa según la gravedad).
+              </span>
+            </li>
+            <li>
+              <strong>Ausencias no justificadas ni registradas como permiso</strong><br>
+              <span class="subtext">
+                • Registro como falta injustificada en el sistema.<br>
+                • Posible descuento económico y sanciones adicionales.
+              </span>
+            </li>
+            <li>
+              <strong>Incumplimiento reiterado de las normas de marcación</strong><br>
+              <span class="subtext">
+                • Plan de mejora y seguimiento con el supervisor.<br>
+                • Escalamiento a Recursos Humanos y aplicación de medidas disciplinarias según reglamento.
+              </span>
+            </li>
+          </ul>
+          <p class="subtext" style="margin-top:0.5rem;">
+            <strong>Nota:</strong> las sanciones son referenciales y deben alinearse al reglamento interno y a la legislación laboral vigente.
+          </p>
+        </div>
+      </article>
+    </section>
   </main>
 
-  <script type="module">
-    import { $ } from './js/ui.js';
-    const token = localStorage.getItem('token');
-    const btnLogout = $('#btnLogout');
-    const navLogin = $('#navLogin');
-    if (token) { btnLogout.classList.remove('hidden'); navLogin.classList.add('hidden'); }
-    btnLogout?.addEventListener('click', ()=>{ localStorage.removeItem('token'); location.href='./login.html'; });
-  </script>
 </body>
 </html>
+

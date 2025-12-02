@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Supervisor - Asignar turnos</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background:#f4f4f4; }
+    main { padding: 2rem; max-width: 1100px; margin: 0 auto; }
+
+    section {
+      background:#fff;
+      padding:1.5rem;
+      border-radius:8px;
+      box-shadow:0 2px 4px rgba(0,0,0,0.1);
+      margin-bottom:1.5rem;
+    }
+
+    h1 { margin:0; font-size:1.6rem; }
+    h2 { margin-top:0; }
+
+    label { font-size:0.9rem; font-weight:600; display:block; margin-bottom:0.25rem; }
+    select {
+      width:100%;
+      padding:0.4rem 0.5rem;
+      border-radius:4px;
+      border:1px solid #ccc;
+      box-sizing:border-box;
+    }
+
+    .grid-2 {
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:1rem 1.5rem;
+    }
+
+    .dias {
+      display:flex;
+      flex-wrap:wrap;
+      gap:0.75rem;
+      margin-top:0.5rem;
+    }
+    .dias label {
+      font-weight:normal;
+      display:flex;
+      align-items:center;
+      gap:0.25rem;
+    }
+
+    .btn {
+      padding:0.5rem 1rem;
+      border:none;
+      border-radius:4px;
+      cursor:pointer;
+      font-size:0.9rem;
+    }
+    .btn-primary { background:#2563eb; color:#fff; }
+    .btn-primary:hover { background:#1d4ed8; }
+    .btn-link {
+      background:none;
+      border:none;
+      padding:0;
+      color:#e5e7eb;
+      cursor:pointer;
+      text-decoration:underline;
+      font-size:0.9rem;
+    }
+
+    #msg { margin-top:0.8rem; font-weight:bold; }
+
+    /* ===== CABECERA GLOBAL ===== */
+    .topbar {
+      position: relative;
+      height: 150px;
+      color: #fff;
+      background-image: url('/img/dn-header.jpg');
+      background-position: center top;
+      background-repeat: no-repeat;
+      background-size: contain;
+      background-color: #000;
+    }
+    .topbar::after {
+      content:'';
+      position:absolute;
+      inset:0;
+      background:linear-gradient(90deg, rgba(0,0,0,0.55), rgba(0,0,0,0.25));
+    }
+    .topbar-inner {
+      position:relative;
+      z-index:1;
+      height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:0 2rem;
+    }
+    .topbar h1 {
+      font-size:1.6rem;
+      margin:0;
+    }
+    #info {
+      font-size:0.9rem;
+      opacity:0.9;
+    }
+    .btn-logout {
+      background:rgba(255,255,255,0.15);
+      border:none;
+      color:#fff;
+      padding:8px 16px;
+      border-radius:999px;
+      cursor:pointer;
+      font-weight:500;
+      backdrop-filter:blur(4px);
+      transition:background 0.2s ease, transform 0.1s ease;
+    }
+    .btn-logout:hover {
+      background:rgba(255,255,255,0.3);
+      transform:translateY(-1px);
+    }
+    .btn-logout:active { transform:translateY(0); }
+
+    .topbar-left {
+      display:flex;
+      flex-direction:column;
+      gap:0.25rem;
+    }
+    .topbar-actions {
+      display:flex;
+      flex-direction:column;
+      align-items:flex-end;
+      gap:0.35rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- CABECERA GLOBAL -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Dashboard Supervisor</h1>
+        <div id="info"></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn-link" onclick="irDashboard()">← Volver al dashboard</button>
+        <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Asignar turnos fijos a colaboradores</h2>
+      <p>
+        Selecciona el colaborador, el turno y los días de la semana en los que trabajará.
+        El horario será <strong>fijo y perpetuo</strong> hasta que lo cambies.
+      </p>
+
+      <div class="grid-2">
+        <div>
+          <label for="colaborador">Colaborador</label>
+          <select id="colaborador"></select>
+        </div>
+        <div>
+          <label for="turno">Turno</label>
+          <select id="turno"></select>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem;">
+        <label>Días de la semana</label>
+        <div class="dias">
+          <label><input type="checkbox" name="diaSemana" value="1" checked> Lun</label>
+          <label><input type="checkbox" name="diaSemana" value="2" checked> Mar</label>
+          <label><input type="checkbox" name="diaSemana" value="3" checked> Mié</label>
+          <label><input type="checkbox" name="diaSemana" value="4" checked> Jue</label>
+          <label><input type="checkbox" name="diaSemana" value="5" checked> Vie</label>
+          <label><input type="checkbox" name="diaSemana" value="6"> Sáb</label>
+          <label><input type="checkbox" name="diaSemana" value="7"> Dom</label>
+        </div>
+      </div>
+
+      <div style="margin-top:1rem;">
+        <button id="btnAsignar" class="btn btn-primary">Asignar turno</button>
+      </div>
+
+      <div id="msg"></div>
+    </section>
+  </main>
+
+  <script>
+    // === 1) Validar sesión de supervisor ===
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    if (!user || (user.rol || '').toUpperCase() !== 'SUPERVISOR') {
+      location.href = '/index.html';
+    } else {
+      const nombre = `${user.nombres} ${user.apellidos} (${user.documento})`;
+      document.getElementById('info').textContent = `Conectado como: ${nombre}`;
+    }
+
+    function logout() {
+      localStorage.removeItem('user');
+      location.href = '/index.html';
+    }
+    function irDashboard() {
+      location.href = '/dashboard-supervisor.html';
+    }
+
+    const selectColab = document.getElementById('colaborador');
+    const selectTurno = document.getElementById('turno');
+    const msg = document.getElementById('msg');
+
+    // === 2) Cargar combos ===
+    async function cargarColaboradores() {
+      try {
+        const res = await fetch('/api/colaboradores');
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        selectColab.innerHTML = '';
+        data.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${c.documento} - ${c.nombres} ${c.apellidos}`;
+          selectColab.appendChild(opt);
+        });
+      } catch (e) {
+        selectColab.innerHTML = '<option value="">Error al cargar</option>';
+      }
+    }
+
+    async function cargarTurnos() {
+      try {
+        const res = await fetch('/api/turnos');
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        selectTurno.innerHTML = '';
+        data.forEach(t => {
+          const opt = document.createElement('option');
+          opt.value = t.id;
+          opt.textContent = `${t.nombre} (${t.horaInicio} - ${t.horaFin})`;
+          selectTurno.appendChild(opt);
+        });
+      } catch (e) {
+        selectTurno.innerHTML = '<option value="">Error al cargar</option>';
+      }
+    }
+
+    // === 3) Asignar turno fijo (sin fechas) ===
+    document.getElementById('btnAsignar').addEventListener('click', async () => {
+      msg.textContent = '';
+      msg.style.color = '#000';
+
+      const colaboradorId = parseInt(selectColab.value, 10);
+      const turnoId = parseInt(selectTurno.value, 10);
+
+      if (!colaboradorId || !turnoId) {
+        msg.textContent = 'Selecciona colaborador y turno.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      const diasSeleccionados = [];
+      document.querySelectorAll('input[name="diaSemana"]:checked').forEach(chk => {
+        diasSeleccionados.push(parseInt(chk.value, 10));
+      });
+
+      if (diasSeleccionados.length === 0) {
+        msg.textContent = 'Debes seleccionar al menos un día de la semana.';
+        msg.style.color = 'red';
+        return;
+      }
+
+      const payload = {
+        colaboradorId,
+        turnoId,
+        diasSemana: diasSeleccionados
+      };
+
+      try {
+        const res = await fetch('/api/jornadas/asignar-turno-rango', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          let detalle = 'Error al asignar turno.';
+          try {
+            const err = await res.json();
+            detalle = err.detail || err.message || detalle;
+          } catch (_) {}
+          msg.textContent = detalle;
+          msg.style.color = 'red';
+          return;
+        }
+
+        const texto = await res.text();
+        msg.textContent = texto || 'Turno asignado correctamente para los días seleccionados.';
+        msg.style.color = 'green';
+
+      } catch (err) {
+        msg.textContent = 'Error de conexión con el servidor.';
+        msg.style.color = 'red';
+      }
+    });
+
+    // Inicializar combos
+    cargarColaboradores();
+    cargarTurnos();
+  </script>
+</body>
+</html>
+
+

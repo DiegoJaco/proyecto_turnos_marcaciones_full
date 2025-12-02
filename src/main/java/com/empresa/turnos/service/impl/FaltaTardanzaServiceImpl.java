@@ -1,39 +1,48 @@
 package com.empresa.turnos.service.impl;
 
-import java.time.LocalDate;
-
+import com.empresa.turnos.entity.FaltaTardanza;
+import com.empresa.turnos.exception.NotFoundException;
+import com.empresa.turnos.repository.FaltaTardanzaRepository;
+import com.empresa.turnos.service.FaltaTardanzaService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.empresa.turnos.entity.Colaborador;
-import com.empresa.turnos.entity.FaltaTardanza;
-import com.empresa.turnos.enums.TipoFaltaTardanza;
-import com.empresa.turnos.repository.ColaboradorRepository;
-import com.empresa.turnos.repository.FaltaTardanzaRepository;
-import com.empresa.turnos.service.FaltaTardanzaService;
+import java.time.LocalDate;
+import java.util.List;
 
 @Service
+@Transactional
 public class FaltaTardanzaServiceImpl implements FaltaTardanzaService {
 
-    private final FaltaTardanzaRepository ftRepository;
-    private final ColaboradorRepository colaboradorRepository;
+    private final FaltaTardanzaRepository faltaTardanzaRepository;
 
-    public FaltaTardanzaServiceImpl(FaltaTardanzaRepository ftRepository,
-                                    ColaboradorRepository colaboradorRepository) {
-        this.ftRepository = ftRepository;
-        this.colaboradorRepository = colaboradorRepository;
+    public FaltaTardanzaServiceImpl(FaltaTardanzaRepository faltaTardanzaRepository) {
+        this.faltaTardanzaRepository = faltaTardanzaRepository;
     }
 
     @Override
-    @Transactional
-    public FaltaTardanza registrar(Long colaboradorId, LocalDate fecha, TipoFaltaTardanza tipo, Integer minutos, String observacion) {
-        Colaborador col = colaboradorRepository.findById(colaboradorId).orElseThrow();
-        FaltaTardanza ft = new FaltaTardanza();
-        ft.setColaborador(col);
-        ft.setFecha(fecha);
-        ft.setTipo(tipo.name());
-        ft.setMinutos(minutos != null ? minutos : 0);
+    @Transactional(readOnly = true)
+    public List<FaltaTardanza> listar(FaltaTardanza.Tipo tipo, LocalDate fecha) {
+        if (tipo != null && fecha != null) {
+            return faltaTardanzaRepository.findByTipoAndFechaOrderByFechaDesc(tipo, fecha);
+        } else if (tipo != null) {
+            return faltaTardanzaRepository.findByTipoOrderByFechaDesc(tipo);
+        } else if (fecha != null) {
+            return faltaTardanzaRepository.findByFechaOrderByFechaDesc(fecha);
+        } else {
+            return faltaTardanzaRepository.findAllByOrderByFechaDesc();
+        }
+    }
+
+    @Override
+    public FaltaTardanza actualizarObservacion(Long id, String observacion) {
+        FaltaTardanza ft = faltaTardanzaRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Registro de falta/tardanza no encontrado"));
+
         ft.setObservacion(observacion);
-        return ftRepository.save(ft);
+        return faltaTardanzaRepository.save(ft);
     }
 }
+
+
+

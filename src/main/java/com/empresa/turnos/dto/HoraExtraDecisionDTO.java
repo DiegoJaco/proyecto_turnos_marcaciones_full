@@ -1,12 +1,23 @@
 package com.empresa.turnos.dto;
 
-import com.empresa.turnos.enums.EstadoHoraExtra;
+import jakarta.validation.constraints.NotNull;
 
 public class HoraExtraDecisionDTO {
+    public enum Decision { APROBAR, RECHAZAR }
+
+    @NotNull
+    private Decision decision;
+
+    // opcional: cuando apruebas puedes fijar menos de los detectados
     private Integer minutosAprobados;
-    private EstadoHoraExtra estado; // APROBADO o RECHAZADO
+
+    // opcional: para rechazo
+    private String motivo;
+
+    public Decision getDecision() { return decision; }
+    public void setDecision(Decision decision) { this.decision = decision; }
     public Integer getMinutosAprobados() { return minutosAprobados; }
     public void setMinutosAprobados(Integer minutosAprobados) { this.minutosAprobados = minutosAprobados; }
-    public EstadoHoraExtra getEstado() { return estado; }
-    public void setEstado(EstadoHoraExtra estado) { this.estado = estado; }
+    public String getMotivo() { return motivo; }
+    public void setMotivo(String motivo) { this.motivo = motivo; }
 }

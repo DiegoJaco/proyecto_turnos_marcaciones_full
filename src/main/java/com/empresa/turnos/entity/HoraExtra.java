@@ -1,47 +1,111 @@
 package com.empresa.turnos.entity;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
-@Getter @Setter
 @Entity
 @Table(name = "hora_extra")
 public class HoraExtra {
 
-  public enum Estado { PENDIENTE, APROBADA, RECHAZADA }
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-  @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
+    @ManyToOne
+    @JoinColumn(name = "colaborador_id", nullable = false)
+    private Colaborador colaborador;
 
- 
-  @ManyToOne(optional = false)
-  @JoinColumn(name = "colaborador_id", nullable = false)
-  private Colaborador colaborador;
+    private LocalDate fecha;
+    private int minutosDetectados;
+    private int minutosAprobados;
 
-  @Column(nullable = false)
-  private LocalDate fecha;
+    @Enumerated(EnumType.STRING)
+    private Estado estado;
 
-  @Column(name = "minutos_detectados")
-  private Integer minutosDetectados;
+    private Long aprobadoPor;
+    private LocalDateTime fechaDecision;
+    private String motivo;
 
-  @Column(name = "minutos_aprobados")
-  private Integer minutosAprobados;
+    public enum Estado {
+        PENDIENTE,
+        APROBADO,
+        RECHAZADO
+    }
 
-  @Enumerated(EnumType.STRING) @Column(nullable = false)
-  private Estado estado = Estado.PENDIENTE;
 
-  
-  @ManyToOne
-  @JoinColumn(name = "jornada_id")
-  private Jornada jornada;
+    public HoraExtra() {
+    }
 
-  
-  public void setEstado(String value) {
-    this.estado = value == null ? null : Estado.valueOf(value.toUpperCase());
-  }
+    public Long getId() {
+        return id;
+    }
+
+    public Colaborador getColaborador() {
+        return colaborador;
+    }
+
+    public void setColaborador(Colaborador colaborador) {
+        this.colaborador = colaborador;
+    }
+
+    public LocalDate getFecha() {
+        return fecha;
+    }
+
+    public void setFecha(LocalDate fecha) {
+        this.fecha = fecha;
+    }
+
+    public int getMinutosDetectados() {
+        return minutosDetectados;
+    }
+
+    public void setMinutosDetectados(int minutosDetectados) {
+        this.minutosDetectados = minutosDetectados;
+    }
+
+    public Integer getMinutosAprobados() {
+        return minutosAprobados;
+    }
+
+    public void setMinutosAprobados(Integer minutosAprobados) {
+        this.minutosAprobados = minutosAprobados;
+    }
+
+    public Estado getEstado() {
+        return estado;
+    }
+
+    public void setEstado(Estado estado) {
+        this.estado = estado;
+    }
+
+    public Long getAprobadoPor() {
+        return aprobadoPor;
+    }
+    
+    public void setAprobadoPor(Long aprobadoPor) {
+        this.aprobadoPor = aprobadoPor;
+    }
+
+    public LocalDateTime getFechaDecision() {
+        return fechaDecision;
+    }
+
+    public void setFechaDecision(LocalDateTime fechaDecision) {
+        this.fechaDecision = fechaDecision;
+    }
+
+    public String getMotivo() {
+        return motivo;
+    }
+
+    public void setMotivo(String motivo) {
+        this.motivo = motivo;
+    }
 }
+
 
 
 

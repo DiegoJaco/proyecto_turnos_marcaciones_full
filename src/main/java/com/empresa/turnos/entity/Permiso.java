@@ -1,47 +1,121 @@
 package com.empresa.turnos.entity;
 
 import jakarta.persistence.*;
-import lombok.Data;
-
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
-@Data
 @Entity
 @Table(name = "permiso")
 public class Permiso {
-
-    public enum Tipo { VACACIONES, LICENCIA, MEDICA, OTRO }
-    public enum Estado { PENDIENTE, APROBADO, RECHAZADO }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false)
+    @ManyToOne
+    @JoinColumn(name = "colaborador_id", nullable = false)
     private Colaborador colaborador;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false)
     private Tipo tipo;
 
-    @Column(nullable = false)
+    @Column(name = "fecha_inicio", nullable = false)
     private LocalDate fechaInicio;
 
-    @Column(nullable = false)
+    @Column(name = "fecha_fin", nullable = false)
     private LocalDate fechaFin;
 
-    @Column(length = 255)
     private String motivo;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false)
     private Estado estado = Estado.PENDIENTE;
 
-    // Setters de conveniencia (aceptan String desde el controller/DTO)
-    public void setTipo(String tipo) {
-        this.tipo = Tipo.valueOf(tipo.toUpperCase());
+    @Column(name = "aprobado_por")
+    private Long aprobadoPor;
+
+    @Column(name = "fecha_decision")
+    private LocalDateTime fechaDecision;
+
+    public enum Tipo {
+        VACACIONES, LICENCIA, MEDICA, OTRO
     }
-    public void setEstado(String estado) {
-        this.estado = Estado.valueOf(estado.toUpperCase());
+
+    public enum Estado {
+        PENDIENTE, APROBADO, RECHAZADO
+    }
+
+    public Permiso() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Colaborador getColaborador() {
+        return colaborador;
+    }
+
+    public void setColaborador(Colaborador colaborador) {
+        this.colaborador = colaborador;
+    }
+
+    public Tipo getTipo() {
+        return tipo;
+    }
+
+    public void setTipo(Tipo tipo) {
+        this.tipo = tipo;
+    }
+
+    public LocalDate getFechaInicio() {
+        return fechaInicio;
+    }
+
+    public void setFechaInicio(LocalDate fechaInicio) {
+        this.fechaInicio = fechaInicio;
+    }
+
+    public LocalDate getFechaFin() {
+        return fechaFin;
+    }
+
+    public void setFechaFin(LocalDate fechaFin) {
+        this.fechaFin = fechaFin;
+    }
+
+    public String getMotivo() {
+        return motivo;
+    }
+
+    public void setMotivo(String motivo) {
+        this.motivo = motivo;
+    }
+
+    public Estado getEstado() {
+        return estado;
+    }
+
+    public void setEstado(Estado estado) {
+        this.estado = estado;
+    }
+
+    public Long getAprobadoPor() {
+        return aprobadoPor;
+    }
+
+    public void setAprobadoPor(Long aprobadoPor) {
+        this.aprobadoPor = aprobadoPor;
+    }
+
+    public LocalDateTime getFechaDecision() {
+        return fechaDecision;
+    }
+
+    public void setFechaDecision(LocalDateTime fechaDecision) {
+        this.fechaDecision = fechaDecision;
     }
 }
+
+

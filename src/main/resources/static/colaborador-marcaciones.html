@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Colaborador - Mis Marcaciones</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <h1>Mis marcaciones</h1>
+        <div id="info"></div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="actions-top">
+        <h2>Historial de marcaciones</h2>
+        <button class="btn btn-secondary" onclick="location.href='/dashboard-colaborador.html'">
+          ← Volver al dashboard
+        </button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Hora</th>
+            <th>Tipo</th>
+            <th>Origen</th>
+          </tr>
+        </thead>
+        <tbody id="tbodyMarcaciones">
+          <tr><td colspan="4">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/js/app-auth.js"></script>
+  <script>
+    const user = getUserOrRedirect('COLABORADOR');
+    if (!user) { /* redirigido */ }
+
+    const tbody = document.getElementById('tbodyMarcaciones');
+
+    async function cargarMarcaciones() {
+      tbody.innerHTML = "<tr><td colspan='4'>Cargando...</td></tr>";
+      try {
+        const res = await fetch(`/api/marcaciones/colaborador/${user.id}`);
+        if (!res.ok) {
+          tbody.innerHTML = "<tr><td colspan='4'>Error al cargar marcaciones</td></tr>";
+          return;
+        }
+        const data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) {
+          tbody.innerHTML = "<tr><td colspan='4'>No hay marcaciones registradas hoy</td></tr>";
+          return;
+        }
+
+        tbody.innerHTML = "";
+        data.forEach(m => {
+          const fecha = new Date(m.fechaHora);
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${isNaN(fecha.getTime()) ? '' : fecha.toLocaleDateString()}</td>
+            <td>${isNaN(fecha.getTime()) ? '' : fecha.toLocaleTimeString()}</td>
+            <td>${m.tipo}</td>
+            <td>${m.origen}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch {
+        tbody.innerHTML = "<tr><td colspan='4'>Error de conexión</td></tr>";
+      }
+    }
+
+    cargarMarcaciones();
+  </script>
+</body>
+</html>
+
+
+
